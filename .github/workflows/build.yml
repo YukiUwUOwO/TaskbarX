@@ -16,7 +16,7 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build VB.NET projects (Release x64)
+      - name: Build TaskbarX x64 Release
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -24,9 +24,13 @@ jobs:
           if (-not $projs) {
             throw "No .vbproj files found."
           }
+
           foreach ($p in $projs) {
-            msbuild $p.FullName /m /t:Restore /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=x64 /p:Prefer32Bit=false
-            msbuild $p.FullName /m /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=x64 /p:Prefer32Bit=false
+            $projDir = $p.Directory.FullName
+            $outDir = Join-Path $projDir "bin\x64\Release\"
+
+            msbuild $p.FullName /m /t:Restore /p:Configuration=Release /p:Platform=x64 /p:PlatformTarget=x64 /p:Prefer32Bit=false
+            msbuild $p.FullName /m /p:Configuration=Release /p:Platform=x64 /p:PlatformTarget=x64 /p:Prefer32Bit=false /p:OutputPath="$outDir"
             if ($LASTEXITCODE -ne 0) {
               exit $LASTEXITCODE
             }
@@ -36,7 +40,6 @@ jobs:
         uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: TaskbarX-Release-x64
+          name: TaskbarX-x64-Release
           path: |
-            **/bin/Release/**/*
             **/bin/x64/Release/**/*
