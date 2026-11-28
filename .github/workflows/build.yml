@@ -1,4 +1,4 @@
-name: Build TaskbarX x64
+name: Build TaskbarX Release x64
 
 on:
   workflow_dispatch:
@@ -16,27 +16,44 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Restore NuGet packages
-        run: nuget restore || exit 0
-
-      - name: Build solution or project (Release x64)
+      - name: Restore NuGet if sln exists
         shell: pwsh
         run: |
+          $nuget = Get-Command nuget -ErrorAction SilentlyContinue
           $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
-          if ($sln) {
-            msbuild $sln.FullName /m /p:Configuration=Release /p:Platform=x64
+          if ($nuget -and $sln) {
+            & nuget restore $sln.FullName
           } else {
-            Get-ChildItem -Filter *.vbproj -Recurse | ForEach-Object {
-              msbuild $_.FullName /m /p:Configuration=Release /p:Platform=x64
+            Write-Host "Skip nuget restore."
+          }
+
+      - name: Build Release x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $targets = Get-ChildItem -Filter *.sln -Recurse
+          if (-not $targets) {
+            $targets = Get-ChildItem -Filter *.vbproj -Recurse
+          }
+          if (-not $targets) {
+            throw "No .sln or .vbproj found."
+          }
+          foreach ($t in $targets) {
+            msbuild $t.FullName /m /p:Configuration=Release /p:Platform=x64
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
             }
           }
 
-      - name: Upload Release binaries
+      - name: Upload x64 Release Artifact
         uses: actions/upload-artifact@v4
+        if: success()
         with:
-          name: TaskbarX-win10-ltsc-x64
+          name: TaskbarX-Release-x64-Win10-LTSC
           path: |
             **/bin/x64/Release/*.exe
             **/bin/x64/Release/*.dll
+            **/bin/x64/Release/*.config
             **/bin/Release/*.exe
             **/bin/Release/*.dll
+            **/bin/Release/*.config
