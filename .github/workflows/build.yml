@@ -16,30 +16,17 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Restore NuGet if sln exists
-        shell: pwsh
-        run: |
-          $nuget = Get-Command nuget -ErrorAction SilentlyContinue
-          $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
-          if ($nuget -and $sln) {
-            & nuget restore $sln.FullName
-          } else {
-            Write-Host "Skip nuget restore."
-          }
-
-      - name: Build Release x64
+      - name: Build VB.NET projects (Release x64)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $targets = Get-ChildItem -Filter *.sln -Recurse
-          if (-not $targets) {
-            $targets = Get-ChildItem -Filter *.vbproj -Recurse
+          $projs = Get-ChildItem -Filter *.vbproj -Recurse
+          if (-not $projs) {
+            throw "No .vbproj files found."
           }
-          if (-not $targets) {
-            throw "No .sln or .vbproj found."
-          }
-          foreach ($t in $targets) {
-            msbuild $t.FullName /m /p:Configuration=Release /p:Platform=x64
+          foreach ($p in $projs) {
+            msbuild $p.FullName /m /t:Restore /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=x64 /p:Prefer32Bit=false
+            msbuild $p.FullName /m /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=x64 /p:Prefer32Bit=false
             if ($LASTEXITCODE -ne 0) {
               exit $LASTEXITCODE
             }
@@ -49,11 +36,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: TaskbarX-Release-x64-Win10-LTSC
+          name: TaskbarX-Release-x64
           path: |
-            **/bin/x64/Release/*.exe
-            **/bin/x64/Release/*.dll
-            **/bin/x64/Release/*.config
-            **/bin/Release/*.exe
-            **/bin/Release/*.dll
-            **/bin/Release/*.config
+            **/bin/Release/**/*
+            **/bin/x64/Release/**/*
