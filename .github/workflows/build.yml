@@ -1,0 +1,42 @@
+name: Build TaskbarX x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "master" ]
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore || exit 0
+
+      - name: Build solution or project (Release x64)
+        shell: pwsh
+        run: |
+          $sln = Get-ChildItem -Filter *.sln -Recurse | Select-Object -First 1
+          if ($sln) {
+            msbuild $sln.FullName /m /p:Configuration=Release /p:Platform=x64
+          } else {
+            Get-ChildItem -Filter *.vbproj -Recurse | ForEach-Object {
+              msbuild $_.FullName /m /p:Configuration=Release /p:Platform=x64
+            }
+          }
+
+      - name: Upload Release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: TaskbarX-win10-ltsc-x64
+          path: |
+            **/bin/x64/Release/*.exe
+            **/bin/x64/Release/*.dll
+            **/bin/Release/*.exe
+            **/bin/Release/*.dll
